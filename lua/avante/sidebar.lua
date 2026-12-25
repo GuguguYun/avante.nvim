@@ -86,7 +86,6 @@ local FileSelector = require("avante.file_selector")
 local History = require("avante.history")
 local Render = require("avante.history.render")
 local Line = require("avante.ui.line")
-local LRUCache = require("avante.utils.lru_cache")
 
 local function setup_prompt_logger(input)
   if not Utils.is_valid_container(input) then return end
@@ -253,6 +252,10 @@ function Sidebar:new(id)
     user_request_blocks = {},
     token_count = nil,
     -- Cache-related fields
+    -- Rendered lines of finished messages, keyed like get_message_lines' cache key.
+    -- Kept per sidebar and not size-limited: every update walks all messages in order,
+    -- so a bounded LRU smaller than the chat misses on every message.
+    _message_lines_cache = {},
     _cached_history_lines = nil,
     _history_cache_invalidated = true,
     post_render = nil,
@@ -2211,9 +2214,6 @@ function Sidebar:_get_message_lines(ctx, message, messages, ignore_record_prefix
   return lines
 end
 
----@type avante.LRUCache<string, avante.ui.Line[]>
-local _message_to_lines_lru_cache = LRUCache:new(100)
-
 ---Get formatted conversation lines
 ---@param ctx table
 ---@param message avante.HistoryMessage
@@ -2262,14 +2262,15 @@ function Sidebar:get_message_lines(ctx, message, messages, ignore_record_prefix)
     .. ":"
     .. tostring(expanded == true)
   local cacheable = message.message.role ~= "assistant" or not History.Helpers.is_tool_use_message(message)
-  local cached_lines = cacheable and _message_to_lines_lru_cache:get(cache_key)
+  self._message_lines_cache = self._message_lines_cache or {}
+  local cached_lines = cacheable and self._message_lines_cache[cache_key]
   if cached_lines then return cached_lines end
   local lines = self:_get_message_lines(ctx, message, messages, ignore_record_prefix)
   --- trim suffix empty lines
   while #lines > 0 and tostring(lines[#lines]) == "" do
     table.remove(lines)
   end
-  if cacheable then _message_to_lines_lru_cache:set(cache_key, lines) end
+  if cacheable then self._message_lines_cache[cache_key] = lines end
   return lines
 end
 
