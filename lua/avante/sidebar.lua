@@ -2557,14 +2557,27 @@ function Sidebar:clear_state()
   end
   self.state_extmark_id = nil
   self.state_spinner_idx = 1
-  if self.state_timer then self.state_timer:stop() end
+  self:stop_state_timer()
+end
+
+---Stop the timer of the next spinner frame. vim.defer_fn only closes its timer when it fires.
+function Sidebar:stop_state_timer()
+  local timer = self.state_timer
+  self.state_timer = nil
+  if timer and not timer:is_closing() then
+    timer:stop()
+    timer:close()
+  end
 end
 
 function Sidebar:render_state()
   if not Utils.is_valid_container(self.containers.result) then return end
   local current_state = self.current_state
   if not current_state then return end
-  local lines = vim.api.nvim_buf_get_lines(self.containers.result.bufnr, 0, -1, false)
+  -- Every call schedules the next frame. Stop the frame that is already scheduled, otherwise
+  -- its timer is lost and keeps rescheduling itself next to the new one.
+  self:stop_state_timer()
+  local line_count = api.nvim_buf_line_count(self.containers.result.bufnr)
   if self.state_extmark_id then
     api.nvim_buf_del_extmark(self.containers.result.bufnr, STATE_NAMESPACE, self.state_extmark_id)
   end
@@ -2604,7 +2617,7 @@ function Sidebar:render_state()
     { { string.rep(" ", padding) }, { virt_line, hl } },
   }
 
-  local line_num = math.max(0, #lines - 2)
+  local line_num = math.max(0, line_count - 2)
   self.state_extmark_id = api.nvim_buf_set_extmark(self.containers.result.bufnr, STATE_NAMESPACE, line_num, 0, {
     virt_lines = centered_virt_lines,
     hl_eol = true,
