@@ -2029,16 +2029,22 @@ function Sidebar:update_content(content, opts)
 
   self:clear_state()
 
+  local old_skip_line_count = self.skip_line_count or 0
   local skip_line_count = 0
-  if self.show_logo then
-    skip_line_count = self:render_logo()
-    self.skip_line_count = skip_line_count
-  end
+  if self.show_logo then skip_line_count = self:render_logo() end
+  self.skip_line_count = skip_line_count
 
   local bufnr = self.containers.result.bufnr
   Utils.unlock_buf(bufnr)
 
-  Utils.update_buffer_lines(RESULT_BUF_HL_NAMESPACE, bufnr, self.old_result_lines, history_lines, skip_line_count)
+  Utils.update_buffer_lines(
+    RESULT_BUF_HL_NAMESPACE,
+    bufnr,
+    self.old_result_lines,
+    history_lines,
+    skip_line_count,
+    old_skip_line_count
+  )
 
   self.old_result_lines = history_lines
 
