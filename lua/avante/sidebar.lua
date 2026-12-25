@@ -2568,7 +2568,11 @@ function Sidebar:render_state()
   if not Utils.is_valid_container(self.containers.result) then return end
   local current_state = self.current_state
   if not current_state then return end
-  local lines = vim.api.nvim_buf_get_lines(self.containers.result.bufnr, 0, -1, false)
+  -- One spinner timer at a time: a second call used to start another chain
+  -- and lose the handle of the first, which then ran forever.
+  if self.state_timer then pcall(function() self.state_timer:stop() end) end
+  self.state_timer = nil
+  local line_count = vim.api.nvim_buf_line_count(self.containers.result.bufnr)
   if self.state_extmark_id then
     api.nvim_buf_del_extmark(self.containers.result.bufnr, STATE_NAMESPACE, self.state_extmark_id)
   end
@@ -2608,13 +2612,14 @@ function Sidebar:render_state()
     { { string.rep(" ", padding) }, { virt_line, hl } },
   }
 
-  local line_num = math.max(0, #lines - 2)
+  local line_num = math.max(0, line_count - 2)
   self.state_extmark_id = api.nvim_buf_set_extmark(self.containers.result.bufnr, STATE_NAMESPACE, line_num, 0, {
     virt_lines = centered_virt_lines,
     hl_eol = true,
     hl_mode = "combine",
   })
-  self.state_timer = vim.defer_fn(function() self:render_state() end, 160)
+  -- Only the spinner needs redrawing; a finished state is drawn once.
+  if spinner_char ~= "" then self.state_timer = vim.defer_fn(function() self:render_state() end, 160) end
 end
 
 function Sidebar:init_current_project(args, cb)
