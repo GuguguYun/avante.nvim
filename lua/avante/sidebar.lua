@@ -2038,6 +2038,9 @@ function Sidebar:update_content(content, opts)
   local bufnr = self.containers.result.bufnr
   Utils.unlock_buf(bufnr)
 
+  -- The kept lines are only valid at the same offset.
+  if skip_line_count ~= self._old_result_skip_line_count then self.old_result_lines = {} end
+  self._old_result_skip_line_count = skip_line_count
   Utils.update_buffer_lines(RESULT_BUF_HL_NAMESPACE, bufnr, self.old_result_lines, history_lines, skip_line_count)
 
   self.old_result_lines = history_lines

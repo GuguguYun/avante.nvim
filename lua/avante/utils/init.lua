@@ -1300,33 +1300,55 @@ function M.update_buffer_lines(ns_id, bufnr, old_lines, new_lines, skip_line_cou
   old_lines = old_lines or {}
   new_lines = new_lines or {}
 
-  -- Unbind events from existing lines before rewriting the buffer section.
-  for i, old_line in ipairs(old_lines) do
-    if old_line and type(old_line.unbind_events) == "function" then
-      local line_1b = skip_line_count + i
-      pcall(old_line.unbind_events, old_line, bufnr, line_1b)
-    end
+  -- While a reply streams, only its tail changes. Keep the leading lines that
+  -- are equal to the ones already in the buffer (text, highlights and events)
+  -- and rewrite from the first line that differs.
+  local Line = require("avante.ui.line")
+  local same = 0
+  local max_same = math.min(#old_lines, #new_lines)
+  while same < max_same do
+    local old_line, new_line = old_lines[same + 1], new_lines[same + 1]
+    if getmetatable(old_line) ~= Line or getmetatable(new_line) ~= Line or old_line ~= new_line then break end
+    same = same + 1
   end
 
-  -- Collect the text representation of each line and track their positions.
+  local start_0b = skip_line_count
+  for i = 1, same do
+    local _, newlines = tostring(new_lines[i]):gsub("\n", "")
+    start_0b = start_0b + newlines + 1
+  end
+
+  -- Unbind events from the lines that are rewritten.
+  local old_line_0b = start_0b
+  for i = same + 1, #old_lines do
+    local old_line = old_lines[i]
+    local pieces = select(2, tostring(old_line):gsub("\n", "")) + 1
+    if old_line and type(old_line.unbind_events) == "function" then
+      pcall(old_line.unbind_events, old_line, bufnr, old_line_0b + 1)
+    end
+    old_line_0b = old_line_0b + pieces
+  end
+
+  -- Collect the text representation of each new line and track their positions.
   local cleaned_text_lines = {}
   ---@type integer[]
   local line_positions = {}
-  local current_line_0b = skip_line_count
+  local current_line_0b = start_0b
 
-  for idx, line in ipairs(new_lines) do
-    local pieces = vim.split(tostring(line), "\n")
+  for idx = same + 1, #new_lines do
+    local pieces = vim.split(tostring(new_lines[idx]), "\n")
     line_positions[idx] = current_line_0b
     vim.list_extend(cleaned_text_lines, pieces)
     current_line_0b = current_line_0b + #pieces
   end
 
-  -- Replace the entire dynamic portion of the buffer.
-  vim.api.nvim_buf_set_lines(bufnr, skip_line_count, -1, false, cleaned_text_lines)
+  vim.api.nvim_buf_clear_namespace(bufnr, ns_id, start_0b, -1)
+  vim.api.nvim_buf_set_lines(bufnr, start_0b, -1, false, cleaned_text_lines)
 
-  -- Re-apply highlights and bind events for the new lines.
-  for i, line in ipairs(new_lines) do
-    local line_pos_0b = line_positions[i] or (skip_line_count + i - 1)
+  -- Apply highlights and bind events for the rewritten lines.
+  for i = same + 1, #new_lines do
+    local line = new_lines[i]
+    local line_pos_0b = line_positions[i]
     if type(line.set_highlights) == "function" then line:set_highlights(ns_id, bufnr, line_pos_0b) end
     if type(line.bind_events) == "function" then
       local line_1b = line_pos_0b + 1
@@ -1335,29 +1357,6 @@ function M.update_buffer_lines(ns_id, bufnr, old_lines, new_lines, skip_line_cou
   end
 
   vim.cmd("redraw")
-  -- local diffs = get_lines_diff(old_lines, new_lines)
-  -- if #diffs == 0 then return end
-  -- for _, diff in ipairs(diffs) do
-  --   local lines = diff.content
-  --   local text_lines = vim.tbl_map(function(line) return tostring(line) end, lines)
-  --   --- remove newlines from text_lines
-  --   local cleaned_lines = {}
-  --   for _, line in ipairs(text_lines) do
-  --     local lines_ = vim.split(line, "\n")
-  --     cleaned_lines = vim.list_extend(cleaned_lines, lines_)
-  --   end
-  --   vim.api.nvim_buf_set_lines(
-  --     bufnr,
-  --     skip_line_count + diff.start_line - 1,
-  --     skip_line_count + diff.end_line - 1,
-  --     false,
-  --     cleaned_lines
-  --   )
-  --   for i, line in ipairs(lines) do
-  --     line:set_highlights(ns_id, bufnr, skip_line_count + diff.start_line + i - 2)
-  --   end
-  --   vim.cmd("redraw")
-  -- end
 end
 
 function M.uniform_path(path)
