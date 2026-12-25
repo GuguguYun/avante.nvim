@@ -2560,7 +2560,7 @@ function Sidebar:clear_state()
   self:stop_state_timer()
 end
 
----Stop the timer of the next spinner frame. vim.defer_fn only closes its timer when it fires.
+---Stop the timer of the next spinner frame. vim.defer_fn closes its timer when it fires, not when it is stopped.
 function Sidebar:stop_state_timer()
   local timer = self.state_timer
   self.state_timer = nil
@@ -2623,7 +2623,12 @@ function Sidebar:render_state()
     hl_eol = true,
     hl_mode = "combine",
   })
-  self.state_timer = vim.defer_fn(function() self:render_state() end, 160)
+  local timer
+  timer = vim.defer_fn(function()
+    -- A timer that fired just before it was stopped still runs this callback.
+    if self.state_timer == timer then self:render_state() end
+  end, 160)
+  self.state_timer = timer
 end
 
 function Sidebar:init_current_project(args, cb)

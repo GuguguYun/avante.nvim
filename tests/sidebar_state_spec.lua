@@ -42,4 +42,24 @@ describe("Sidebar state spinner", function()
     assert.is_nil(sidebar.state_timer)
     assert.is_true(second:is_closing())
   end)
+
+  it("does not draw a frame for a timer that fired just before it was stopped", function()
+    local frames = {}
+    local defer_fn = vim.defer_fn
+    vim.defer_fn = function(fn, timeout)
+      table.insert(frames, fn)
+      return defer_fn(function() end, timeout)
+    end
+    local ok, err = pcall(function()
+      sidebar:render_state()
+      sidebar:clear_state()
+      -- The timer had already fired, so its callback still runs.
+      frames[1]()
+    end)
+    vim.defer_fn = defer_fn
+
+    assert.is_true(ok, err)
+    assert.is_nil(sidebar.state_timer)
+    assert.is_nil(sidebar.state_extmark_id)
+  end)
 end)
