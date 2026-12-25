@@ -1370,8 +1370,8 @@ function M.update_buffer_lines(ns_id, bufnr, old_lines, new_lines, skip_line_cou
     current_line_0b = current_line_0b + #pieces
   end
 
-  -- Replace the buffer from the first changed line. Clear the highlights there first: replacing the
-  -- lines would keep their extmarks, collapsed onto the first replaced line.
+  -- Replace the buffer from the first changed line. Clear the highlights there first: replacing lines
+  -- does not delete their extmarks, which would otherwise pile up in the namespace.
   vim.api.nvim_buf_clear_namespace(bufnr, ns_id, start_0b, -1)
   vim.api.nvim_buf_set_lines(bufnr, start_0b, -1, false, cleaned_text_lines)
 

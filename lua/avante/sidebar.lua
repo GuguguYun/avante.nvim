@@ -444,6 +444,7 @@ function Sidebar:close(opts)
   self:delete_containers()
 
   self.old_result_lines = {}
+  self._message_lines_cache = {}
   if opts.goto_code_win and self.code and self.code.winid and api.nvim_win_is_valid(self.code.winid) then
     fn.win_gotoid(self.code.winid)
   end
@@ -2267,6 +2268,8 @@ function Sidebar:get_message_lines(ctx, message, messages, ignore_record_prefix,
     .. tostring(text_len)
     .. ":"
     .. tostring(expanded == true)
+    .. ":"
+    .. tostring(ignore_record_prefix == true)
     .. ":"
     .. (ctx.prev_filepath or "")
   local cacheable = message.message.role ~= "assistant" or not History.Helpers.is_tool_use_message(message)
